@@ -1,0 +1,84 @@
+x-auth: &auth
+  AUTH0_ISSUER: ${AUTH0_ISSUER:?Set AUTH0_ISSUER}
+  AUTH0_AUDIENCE: ${AUTH0_AUDIENCE:?Set AUTH0_AUDIENCE}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: postgres
+      POSTGRES_PASSWORD: local_admin_pass
+      CARS_DB_PASSWORD: local_cars_pass
+      RENTAL_DB_PASSWORD: local_rental_pass
+      PAYMENT_DB_PASSWORD: local_payment_pass
+    volumes:
+      - lab5-db:/var/lib/postgresql/data
+      - ./deploy/postgres/init-db.sh:/docker-entrypoint-initdb.d/10-init-db.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  cars:
+    image: ${IMAGE_PREFIX:-lab5}-cars:${IMAGE_TAG:-local}
+    build:
+      context: .
+      dockerfile: cars/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *auth
+      DB_HOST: postgres
+      DB_USER: cars
+      DB_NAME: cars
+      DB_PASSWORD: local_cars_pass
+
+  rental:
+    image: ${IMAGE_PREFIX:-lab5}-rental:${IMAGE_TAG:-local}
+    build:
+      context: .
+      dockerfile: rental/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *auth
+      DB_HOST: postgres
+      DB_USER: rentals
+      DB_NAME: rentals
+      DB_PASSWORD: local_rental_pass
+
+  payment:
+    image: ${IMAGE_PREFIX:-lab5}-payment:${IMAGE_TAG:-local}
+    build:
+      context: .
+      dockerfile: payment/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *auth
+      DB_HOST: postgres
+      DB_USER: payments
+      DB_NAME: payments
+      DB_PASSWORD: local_payment_pass
+
+  gateway:
+    image: ${IMAGE_PREFIX:-lab5}-gateway:${IMAGE_TAG:-local}
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    depends_on: [cars, rental, payment]
+    environment:
+      <<: *auth
+      CARS_SERVICE_URL: http://cars:8070
+      RENTAL_SERVICE_URL: http://rental:8060
+      PAYMENT_SERVICE_URL: http://payment:8050
+    ports:
+      - "127.0.0.1:8080:8080"
+
+volumes:
+  lab5-db:

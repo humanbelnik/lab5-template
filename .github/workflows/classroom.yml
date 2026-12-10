@@ -1,38 +1,78 @@
 name: GitHub Classroom Workflow
 on:
   push:
-    branches: [ master ]
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   build:
-    name: Autograding
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      AUTH0_ISSUER: ${{ vars.AUTH0_ISSUER }}
+      AUTH0_AUDIENCE: ${{ vars.AUTH0_AUDIENCE }}
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
         with:
-          fetch-depth: 0
-
-      - uses: docker/setup-buildx-action@v2
-
-      # TODO build, publish to docker hub, deploy to k8s
-
+          go-version: '1.23.x'
+          cache-dependency-path: '**/go.sum'
+      - name: Build and unit tests
+        run: |
+          set -e
+          for service in auth cars rental payment gateway; do
+            (cd "$service" && go build ./... && go test ./...)
+          done
+      - uses: docker/setup-buildx-action@v3
+      - name: Build Docker images
+        run: docker compose build
+      - name: Start services
+        run: |
+          docker compose up -d
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://localhost:8080/manage/health; then exit 0; fi
+            sleep 2
+          done
+          docker compose logs
+          exit 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Newman
+        run: npm install --global newman@6.2.2
+      - name: Configure Postman environment
+        env:
+          AUTH0_CLIENT_ID: ${{ secrets.AUTH0_CLIENT_ID }}
+          AUTH0_CLIENT_SECRET: ${{ secrets.AUTH0_CLIENT_SECRET }}
+          AUTH0_USERNAME: ${{ secrets.AUTH0_USERNAME }}
+          AUTH0_PASSWORD: ${{ secrets.AUTH0_PASSWORD }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          path = Path('v3/postman/environment.json')
+          data = json.loads(path.read_text())
+          settings = {
+              'identityProviderUrl': os.environ['AUTH0_ISSUER'].rstrip('/'),
+              'audience': os.environ['AUTH0_AUDIENCE'],
+              'clientId': os.environ['AUTH0_CLIENT_ID'],
+              'clientSecret': os.environ['AUTH0_CLIENT_SECRET'],
+              'username': os.environ['AUTH0_USERNAME'],
+              'password': os.environ['AUTH0_PASSWORD'],
+          }
+          if not all(settings.values()):
+              raise SystemExit('Configure Auth0 Actions variables and secrets')
+          for value in data['values']:
+              if value['key'] in settings:
+                  value['value'] = settings[value['key']]
+          path.write_text(json.dumps(data))
+          PY
       - name: Run API Tests
-        uses: matt-ball/newman-action@master
-        with:
-          collection: <variant>/postman/collection.json
-          environment: <variant>/postman/environment.json
-          delayRequest: 100
-          reporters: '[ "cli" ]'
-
+        run: newman run -e v3/postman/environment.json v3/postman/collection.json --delay-request 100 --bail
       - uses: education/autograding@v1
-        id: autograder
-        continue-on-error: true
-
-      - name: Github auto grader mark
-        uses: Romanow/google-sheet-autograder-marker@v1.0
-        with:
-          google_token: ${{secrets.GOOGLE_API_KEY}}
-          sheet_id: "1xkgjUX6Qmk7rdJG-QPOToav-HWWtthJjnShIKnw3oIY"
-          homework_number: 5
-          user_column: 'D'
-          column_offset: 'F'
-          mark: "'+"
+      - name: Stop services
+        if: always()
+        run: docker compose down

@@ -1,0 +1,6 @@
+port: 8050
+env:
+  DB_HOST: postgres
+  DB_USER: payments
+  DB_NAME: payments
+databaseSecret: payment-db

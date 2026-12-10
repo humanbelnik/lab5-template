@@ -1234,3 +1234,8 @@ buildNumber.properties
 .mvn/timing.properties
 # https://github.com/takari/maven-wrapper#usage-without-binary-jar
 .mvn/wrapper/maven-wrapper.jar
+# Local Auth0 configuration
+.env
+.env.local
+v3/postman/environment.local.json
+!.env.example

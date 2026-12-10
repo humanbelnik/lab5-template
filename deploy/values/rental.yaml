@@ -1,0 +1,6 @@
+port: 8060
+env:
+  DB_HOST: postgres
+  DB_USER: rentals
+  DB_NAME: rentals
+databaseSecret: rental-db

@@ -1,0 +1,5 @@
+apiVersion: v2
+name: car-rental-service
+description: Deployment chart for a Car Rental System service
+type: application
+version: 0.1.0

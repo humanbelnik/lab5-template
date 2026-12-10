@@ -1,0 +1,4 @@
+.git
+.env
+.lab4*
+**/*_test.go

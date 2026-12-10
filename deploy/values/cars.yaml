@@ -1,0 +1,6 @@
+port: 8070
+env:
+  DB_HOST: postgres
+  DB_USER: cars
+  DB_NAME: cars
+databaseSecret: cars-db

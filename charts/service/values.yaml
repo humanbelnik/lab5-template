@@ -1,0 +1,23 @@
+replicaCount: 1
+
+image:
+  repository: ""
+  tag: local
+  pullPolicy: IfNotPresent
+
+port: 8080
+env: {}
+databaseSecret: ""
+healthPath: /manage/health
+
+ingress:
+  enabled: false
+  className: traefik
+  host: ""
+
+resources:
+  requests:
+    cpu: 25m
+    memory: 32Mi
+  limits:
+    memory: 128Mi
