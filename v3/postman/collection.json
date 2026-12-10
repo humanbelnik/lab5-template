@@ -16,6 +16,14 @@
 							"listen": "test",
 							"script": {
 								"exec": [
+									"if (pm.response.code !== 200) {",
+									"    try {",
+									"        const error = pm.response.json();",
+									"        console.error('Auth0 error:', error.error, error.error_description);",
+									"    } catch (_) {",
+									"        console.error('Auth0 returned a non-JSON error, HTTP', pm.response.code);",
+									"    }",
+									"}",
 									"pm.test(\"Получить токен\", () => {",
 									"    pm.response.to.have.status(200)",
 									"    pm.expect(pm.response.headers.get(\"Content-Type\")).to.contains(\"application/json\");",
