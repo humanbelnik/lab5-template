@@ -1239,3 +1239,6 @@ buildNumber.properties
 .env.local
 v3/postman/environment.local.json
 !.env.example
+
+# Go module manifests must be committed despite the generic *.mod* rule.
+!go.mod
